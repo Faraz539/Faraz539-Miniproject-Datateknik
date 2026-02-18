@@ -1,0 +1,8 @@
+{
+    "files.associations": {
+        "stdint.h": "c",
+        "screenControl.H": "cpp",
+        "buttoncontrol.h": "c",
+        "gamecontrol.h": "c"
+    }
+}
