@@ -2,30 +2,29 @@
 extern void print(const char*);
 extern void print_hex32(unsigned int);
 
-/* ===== Pixel Buffer DMA (320x240, 8-bit RGB 3-3-2) ===== */
+
 #define REG32(a) (*(volatile uint32_t *)(a))
 #define PIXEL_BASE     0x04000100u
-#define PB_BUFFER        0x00  /* front buffer addr (write=swap trigger) */
-#define PB_BACKBUFFER    0x04  /* back buffer addr  */
-#define PB_RESOLUTION    0x08  /* [31:16]=Y, [15:0]=X */
-#define PB_STATUS        0x0C  /* [7:4]=bytes/px, [1]=A(addr mode), [0]=S(swap busy)
-                                  [23:16]=X bits, [31:24]=Y bits */
+#define PB_BUFFER        0x00 
+#define PB_BACKBUFFER    0x04 
+#define PB_RESOLUTION    0x08 
+#define PB_STATUS        0x0C  
+                                  
 
-/* ===== Colors ===== */
+
 #define COLOR_BLACK 0x00
 #define COLOR_WHITE 0xFF
 
-/* ===== Screen state ===== */
+
 static volatile uint8_t *front_buf;
 static volatile uint8_t *back_buf;
 static int SCR_W, SCR_H;
 static int BYTES_PER_PIXEL;
 static int X_BITS, Y_BITS;
-static int ADDR_MODE_CONSEC;  // 1 = consecutive, 0 = X-Y
-/* ===== Game state ===== */
+static int ADDR_MODE_CONSEC;  
+
 static int score = 0;
 
-/* Paddle (player) */
 static const int PADDLE_W = 40;
 static const int PADDLE_H = 6;
 static const int PADDLE_STEP = 6;
@@ -36,11 +35,11 @@ static int paddle_y;
 static const int BALL_R = 3;
 static int ball_x, ball_y;
 
-/* ---------- pixel helpers ---------- */
+
 static inline uint32_t pixel_offset(int x, int y) {
-    if (ADDR_MODE_CONSEC) {             // linjär: y*W + x
+    if (ADDR_MODE_CONSEC) {            
         return (uint32_t)(y * SCR_W + x);
-    } else {                            // X-Y: (y<<X_BITS) | x
+    } else {                            
         return ((uint32_t)y << X_BITS) | (uint32_t)x;
     }
 }
@@ -66,32 +65,31 @@ static void draw_fill_circle(volatile uint8_t *buf,int cx,int cy,int r,uint8_t c
     int r2=r*r;
     for(int dy=-r;dy<=r;++dy) for(int dx=-r;dx<=r;++dx)
         if(dx*dx+dy*dy<=r2) putp(buf,cx+dx,cy+dy,c);
-}/* ----- 5x7 text (Score) ----- */
-/* ----- 5x7 text (Score) – kolumnvis, LSB = översta raden ----- */
+}
 static const uint8_t FONT5x7[][5] = {
     /* ' '  */ {0x00,0x00,0x00,0x00,0x00},
-    /* ':'  */ {0x00,0x14,0x00,0x14,0x00},
-    /* '0'  */ {0x3E,0x51,0x49,0x45,0x3E},
-    /* '1'  */ {0x00,0x42,0x7F,0x40,0x00},
-    /* '2'  */ {0x42,0x61,0x51,0x49,0x46},
-    /* '3'  */ {0x21,0x41,0x45,0x4B,0x31},
-    /* '4'  */ {0x18,0x14,0x12,0x7F,0x10},
-    /* '5'  */ {0x27,0x45,0x45,0x45,0x39},
-    /* '6'  */ {0x3C,0x4A,0x49,0x49,0x30},
-    /* '7'  */ {0x01,0x71,0x09,0x05,0x03},
-    /* '8'  */ {0x36,0x49,0x49,0x49,0x36},
-    /* '9'  */ {0x06,0x49,0x49,0x29,0x1E},
-    /* 'S'  */ {0x26,0x49,0x49,0x49,0x32},
-    /* 'c'  */ {0x1C,0x22,0x22,0x22,0x14},
-    /* 'o'  */ {0x1C,0x22,0x22,0x22,0x1C},
-    /* 'r'  */ {0x00,0x3E,0x04,0x02,0x02},
-    /* 'e'  */ {0x1C,0x2A,0x2A,0x2A,0x18},
+    /* :  */ {0x00,0x14,0x00,0x14,0x00},
+    /* 0  */ {0x3E,0x51,0x49,0x45,0x3E},
+    /* 1*/ {0x00,0x42,0x7F,0x40,0x00},
+    /* 2  */ {0x42,0x61,0x51,0x49,0x46},
+    /* 3  */ {0x21,0x41,0x45,0x4B,0x31},
+    /* 4  */ {0x18,0x14,0x12,0x7F,0x10},
+    /* 5  */ {0x27,0x45,0x45,0x45,0x39},
+    /* 6  */ {0x3C,0x4A,0x49,0x49,0x30},
+    /* 7  */ {0x01,0x71,0x09,0x05,0x03},
+    /* 8  */ {0x36,0x49,0x49,0x49,0x36},
+    /* 9  */ {0x06,0x49,0x49,0x29,0x1E},
+    /* S  */ {0x26,0x49,0x49,0x49,0x32},
+    /* c  */ {0x1C,0x22,0x22,0x22,0x14},
+    /* o  */ {0x1C,0x22,0x22,0x22,0x1C},
+    /* r  */ {0x00,0x3E,0x04,0x02,0x02},
+    /* e  */ {0x1C,0x2A,0x2A,0x2A,0x18},
 };
 
 static int glyph_index(char ch) {
     if (ch == ' ') return 0;
     if (ch == ':') return 1;
-    if (ch >= '0' && ch <= '9') return 2 + (ch - '0');  // 0..9
+    if (ch >= '0' && ch <= '9') return 2 + (ch - '0');  
     if (ch == 'S') return 12;
     if (ch == 'c') return 13;
     if (ch == 'o') return 14;
@@ -116,16 +114,14 @@ static void draw_score(volatile uint8_t *buf,int x,int y,int s){
     draw_text(buf,x,y,label);
 }
 
-/* ----- buffer swap ----- */
+/* buffer swapen*/
 static void swap_buffers_and_wait(void){
-    // (valfritt) säkerställ att BackBuffer != 0, annars hoppa över swap
+
     uint32_t bb = REG32(PIXEL_BASE + PB_BACKBUFFER);
     if (bb == 0u) return;
 
-    // trigga swap: skriv VAD SOM HELST till Buffer (värdet ignoreras)
     REG32(PIXEL_BASE + PB_BUFFER) = 0xDEADBEEF;
 
-    // vänta tills S=0 → bytet klart
     while (REG32(PIXEL_BASE + PB_STATUS) & 0x1) { }
 
     front_buf = (volatile uint8_t *)REG32(PIXEL_BASE + PB_BUFFER);
@@ -133,22 +129,22 @@ static void swap_buffers_and_wait(void){
 }
 
 
-/* ----- render ----- */
+
 static void render_scene(void){
-    volatile uint8_t *buf = front_buf;      // <— skriv bara till front
+    volatile uint8_t *buf = front_buf;      
     clear_to_color(buf, COLOR_WHITE);
     draw_fill_rect(buf, paddle_x, paddle_y,
                    paddle_x + PADDLE_W - 1, paddle_y + PADDLE_H - 1, COLOR_BLACK);
     draw_fill_circle(buf, ball_x, ball_y, BALL_R, COLOR_BLACK);
     draw_score(buf, 4, 4, score);
-    // ingen swap här
+
 }
 
 
 static void vga_fill_white_test(void){
     volatile uint8_t *buf = (volatile uint8_t *)REG32(PIXEL_BASE + PB_BUFFER);
     uint32_t n = (uint32_t)SCR_W * (uint32_t)SCR_H * (uint32_t)BYTES_PER_PIXEL;
-    for (uint32_t i = 0; i < n; ++i) buf[i] = 0xFF;   // vit = 0xFF för 8bpp eller 0xFFFF för 16bpp (vi fyller alla bytes ändå)
+    for (uint32_t i = 0; i < n; ++i) buf[i] = 0xFF;   
     // hörn + center svarta prickar
     putp(buf, 0, 0, COLOR_BLACK);
     putp(buf, SCR_W-1, 0, COLOR_BLACK);
@@ -175,17 +171,17 @@ void screen_init(void){
     uint32_t st  = REG32(PIXEL_BASE + PB_STATUS);
     SCR_W = (int)(res & 0xFFFF);
     SCR_H = (int)(res >> 16);
-    uint32_t b_raw = (st >> 4) & 0xF;   // B-fältet
-    BYTES_PER_PIXEL = (int)(b_raw + 1); // 0->1B, 1->2B, 2->3B, 3->4B
+    uint32_t b_raw = (st >> 4) & 0xF;   
+    BYTES_PER_PIXEL = (int)(b_raw + 1); 
 
     X_BITS = (int)((st >> 16) & 0xFF);
     Y_BITS = (int)((st >> 24) & 0xFF);
-    ADDR_MODE_CONSEC = (int)((st >> 1) & 0x1);  // 1 = consecutive
+    ADDR_MODE_CONSEC = (int)((st >> 1) & 0x1);  
 
     front_buf = (volatile uint8_t *)REG32(PIXEL_BASE + PB_BUFFER);
     back_buf  = (volatile uint8_t *)REG32(PIXEL_BASE + PB_BACKBUFFER);
 
-    dump_vga_regs();  // <-- skriv ut så vi ser vad HW säger
+    dump_vga_regs();  
 
     paddle_x = (SCR_W - PADDLE_W) / 2;
     paddle_y = SCR_H - 1 - PADDLE_H - 2;
@@ -193,8 +189,7 @@ void screen_init(void){
     ball_y   = BALL_R;
     score = 0;
 
-    // Kör vit-test direkt
-    vga_fill_white_test();   // <--- läggs till nedan
+    vga_fill_white_test();   /
 }
 
 void move_left(void){
@@ -209,11 +204,11 @@ void move_right(void){
     render_scene();
 }
 
-/* score-funktioner */
+
 void score_inc(void){ score++; render_scene(); }
 void score_reset(void){ score = 0; render_scene(); }
 
-/* reset endast spelare + boll (inte score) */
+
 void reset_player_and_ball(void){
     paddle_x = (SCR_W - PADDLE_W) / 2;
     paddle_y = SCR_H - 1 - PADDLE_H - 2;
@@ -222,6 +217,6 @@ void reset_player_and_ball(void){
     render_scene();
 }
 
-/* (ev. nyttiga setters) */
+
 void screen_set_ball(int x,int y){ ball_x=x; ball_y=y; render_scene(); }
 void screen_set_score(int s){ score=s; render_scene(); }

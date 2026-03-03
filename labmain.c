@@ -10,7 +10,7 @@ void handle_interrupt(unsigned cause){}
 
 int main(void) {
     screen_init();
-    init_game();        // <-- ny
-    check_control();    // din loop som anropar game_tick()
+    init_game();  
+    check_control();    
     return 0;
 }
